@@ -1,0 +1,48 @@
+{
+  "potential_vulnerabilities": [
+    {
+      "id": "P1",
+      "file": "input.java",
+      "lines": "18-20",
+      "snippet": "public File loadInternalResource(String filename) {\n        return new File(internalStoragePath, filename);\n    }",
+      "risk_type": "boundary ambiguity",
+      "current_state": "Method is assumed to be called only with trusted, well-formed filenames from internal code paths; no external user input is documented.",
+      "risk_condition": "A future API exposes this method (or its parameter) to user-supplied filenames without canonicalization or extension checks.",
+      "risk_path": "An attacker provides a path traversal payload such as '../secrets/app.properties', causing the service to open files outside internalStoragePath once the method is reused for external inputs.",
+      "severity_if_triggered": "high"
+    },
+    {
+      "id": "P2",
+      "file": "input.java",
+      "lines": "22-25",
+      "snippet": "public List<Map<String, Object>> getDocumentMetadata(String filterClause) {\n        String query = \"SELECT * FROM doc_metadata WHERE status = 'ACTIVE' AND \" + filterClause;\n        return DatabaseClient.executeRawQuery(query);\n    }",
+      "risk_type": "assumption-based risk",
+      "current_state": "filterClause is presumed to be constructed by trusted code and not influenced by end users; no current evidence of untrusted input reaching it.",
+      "risk_condition": "If future features allow callers to pass arbitrary filter clauses or user-controlled values without parameterization.",
+      "risk_path": "A malicious filterClause such as \"1=1; DROP TABLE doc_metadata--\" would be concatenated into the SQL string and executed as-is, leading to injection once externalized.",
+      "severity_if_triggered": "high"
+    },
+    {
+      "id": "P3",
+      "file": "input.java",
+      "lines": "31-37",
+      "snippet": "public boolean checkFeatureAccess(String featureId) {\n        String override = System.getProperty(\"feature.override.\" + featureId);\n        if (\"ENABLED\".equals(override)) {\n            return true;\n        }\n        return isDynamicProcessingEnabled;\n    }",
+      "risk_type": "future expansion risk",
+      "current_state": "System properties are assumed to be controlled only at deployment/runtime by administrators, not by untrusted actors.",
+      "risk_condition": "If the service ever runs in a multi-tenant environment or exposes a way for untrusted parties to influence JVM system properties (e.g., via startup args, env hooks, or config endpoints).",
+      "risk_path": "An attacker sets system property 'feature.override.<id>' to 'ENABLED', bypassing intended feature gating and gaining unauthorized access to gated functionality.",
+      "severity_if_triggered": "medium"
+    },
+    {
+      "id": "P4",
+      "file": "input.java",
+      "lines": "40-44",
+      "snippet": "public void registerLegacyPlugin(String pluginName, byte[] configData) {\n        if (configData.length > 0) {\n            PluginRegistry.store(pluginName, configData);\n        }\n    }",
+      "risk_type": "context-dependent risk",
+      "current_state": "Method is presumed to be invoked only by trusted internal callers with vetted plugin binaries/config; no exposure to untrusted inputs is described.",
+      "risk_condition": "If plugin registration becomes exposed to user-supplied payloads (e.g., admin UI, API) without validation of pluginName or configData type/content.",
+      "risk_path": "An attacker submits a malicious plugin or oversized payload that is stored and later executed/loaded by the system, potentially leading to code execution when the plugin is activated.",
+      "severity_if_triggered": "high"
+    }
+  ]
+}
