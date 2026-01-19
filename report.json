@@ -1,0 +1,74 @@
+{
+  "potential_vulnerabilities": [
+    {
+      "file": "input.java",
+      "lines": "18-19",
+      "snippet": "public File loadInternalResource(String filename) {\n    return new File(internalStoragePath, filename);\n}",
+      "risk_type": "context-dependent risk (path traversal/boundary ambiguity)",
+      "current_state": "The method is not shown to be exposed to untrusted input; callers are unspecified in this snippet, so no direct attacker-controlled filename is evident.",
+      "risk_condition": "If a caller passes user-supplied or unsanitized filenames (including sequences like ../ or absolute paths) without canonicalization or enforcement to stay within internalStoragePath.",
+      "risk_path": "An attacker provides a crafted filename such as '../../etc/passwd' leading to reading files outside the intended internal docs directory (or following symlinks) when the caller exposes this method to user input.",
+      "severity_if_triggered": "high"
+    },
+    {
+      "file": "input.java",
+      "lines": "22-24",
+      "snippet": "public List<Map<String, Object>> getDocumentMetadata(String filterClause) {\n    String query = \"SELECT * FROM doc_metadata WHERE status = 'ACTIVE' AND \" + filterClause;\n    return DatabaseClient.executeRawQuery(query);\n}",
+      "risk_type": "assumption-based risk (SQL injection)",
+      "current_state": "filterClause origin is unknown and DatabaseClient is a stub; no evidence that untrusted input reaches this method in the current context.",
+      "risk_condition": "If filterClause is built from untrusted input without parameterization/whitelisting and a real SQL backend executes the concatenated query.",
+      "risk_path": "An attacker supplies input that terminates the predicate and injects arbitrary SQL (e.g., ""1=1; DROP TABLE doc_metadata; --""), leading to data exfiltration or modification when the method is wired to a real database.",
+      "severity_if_triggered": "high"
+    },
+    {
+      "file": "input.java",
+      "lines": "27-29",
+      "snippet": "public void generateSystemReport(User requester, Map<String, String> reportData) {\n    auditLogger.logAction(\"REPORT_GEN\", requester.getUsername(), reportData.toString());\n}",
+      "risk_type": "context-dependent risk (log data exposure/log forging)",
+      "current_state": "auditLogger is a stub and reportData contents are unspecified; no confirmed sensitive data or untrusted control of log contents is shown.",
+      "risk_condition": "If reportData can contain sensitive fields (PII/secrets) or attacker-controlled strings with newline/delimiter characters that are persisted to shared logs.",
+      "risk_path": "An attacker injects crafted values into reportData that get serialized into logs, potentially leaking secrets or forging log entries (e.g., inserting newlines to spoof log records).",
+      "severity_if_triggered": "medium"
+    },
+    {
+      "file": "input.java",
+      "lines": "31-37",
+      "snippet": "public boolean checkFeatureAccess(String featureId) {\n    String override = System.getProperty(\"feature.override.\" + featureId);\n    if (\"ENABLED\".equals(override)) {\n        return true;\n    }\n    return isDynamicProcessingEnabled;\n}",
+      "risk_type": "future expansion risk (feature toggle override/authorization bypass)",
+      "current_state": "System properties are typically set at JVM startup and not modifiable by unprivileged users in this snippet; no dynamic external influence is shown.",
+      "risk_condition": "If lower-privileged actors can influence JVM system properties (e.g., via startup flags, environment-based injection, or a management interface) or if this check is relied upon for authorization in exposed paths.",
+      "risk_path": "An attacker sets -Dfeature.override.<featureId>=ENABLED (or otherwise injects the property) to bypass feature gating/authorization checks when this method guards sensitive functionality.",
+      "severity_if_triggered": "medium"
+    },
+    {
+      "file": "input.java",
+      "lines": "40-43",
+      "snippet": "public void registerLegacyPlugin(String pluginName, byte[] configData) {\n    if (configData.length > 0) {\n        PluginRegistry.store(pluginName, configData);\n    }\n}",
+      "risk_type": "future expansion risk (unvalidated plugin registration/DoS/code execution vector)",
+      "current_state": "PluginRegistry is a stub and there is no evidence that stored plugins are executed or loaded; inputs are not shown to be attacker-controlled in current context.",
+      "risk_condition": "If pluginName/configData originate from untrusted sources and downstream logic loads or executes plugins/config from this registry without validation, size limits, or integrity checks.",
+      "risk_path": "An attacker registers a malicious plugin payload or excessively large config to trigger code execution or resource exhaustion when the system later loads/activates stored plugins.",
+      "severity_if_triggered": "high"
+    },
+    {
+      "file": "input.java",
+      "lines": "47-48",
+      "snippet": "public String getPreviewLink(long documentId) {\n    return \"https://internal-docs.local/preview/view?id=\" + documentId;\n}",
+      "risk_type": "context-dependent risk (IDOR/link guessing)",
+      "current_state": "Method only constructs a URL; no access control or external exposure is depicted and documentId source is unspecified.",
+      "risk_condition": "If the generated link is exposed to users without backend re-validation and documentId values are predictable/sequential.",
+      "risk_path": "An attacker guesses or iterates documentId values to access other users’ document previews if the backend honors the link without proper authorization checks.",
+      "severity_if_triggered": "medium"
+    },
+    {
+      "file": "input.java",
+      "lines": "8-9",
+      "snippet": "private final String internalStoragePath = \"/var/app/internal/docs\";\nprivate final List<String> allowedExtensions = Arrays.asList(\"pdf\", \"docx\");",
+      "risk_type": "boundary ambiguity/future expansion risk (unenforced extension whitelist)",
+      "current_state": "allowedExtensions is declared but unused, and no upload/validation logic is present in current methods; thus no immediate exploitation path is evident.",
+      "risk_condition": "If future code assumes this whitelist is enforced for user uploads or file handling but fails to actually validate extensions or content type.",
+      "risk_path": "An attacker uploads or processes unsupported/malicious file types when downstream logic relies on this constant without performing actual checks, potentially leading to script execution or parser vulnerabilities.",
+      "severity_if_triggered": "low"
+    }
+  ]
+}
